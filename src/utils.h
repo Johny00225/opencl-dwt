@@ -9,7 +9,7 @@
 
 #define CL_TARGET_OPENCL_VERSION 120
 
-#include "QDBMP/qdbmp.h"
+#include <netpbm/pam.h>
 
 #include <stdio.h>
 #include <stdlib.h>

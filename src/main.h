@@ -6,6 +6,7 @@
 #ifndef _MAIN_HEADER
 #define _MAIN_HEADER
 
+#include <netpbm/pam.h>
 
 #include "dwt.h"
 #include "utils.h"

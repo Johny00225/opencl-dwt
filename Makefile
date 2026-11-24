@@ -15,7 +15,7 @@ OBJ += $(QDBMP_OBJ)
 
 CPPFLAGS := -Iinclude
 CFLAGS := -std=c11 -O2 -Wall -Wextra
-LDLIBS := -lOpenCL
+LDLIBS := -lOpenCL -lnetpbm -lm
 
 
 # ------------------------------------------------------------

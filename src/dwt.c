@@ -18,8 +18,8 @@ void update(host_buffer_t *self, kernel_buffer_t *kernel_buffer)
 
     for (cl_uint y = 0; y < self->height; y++) {
         for (cl_uint x = 0; x < self->width; x++) {
-            self->data[y * self->width + x] =
-                (unsigned char)(128.0f + kernel_buffer->data[y * self->width + x] * 1.5f);
+            self->data[y][x] =
+                (gray)(128.0f + kernel_buffer->data[y * self->width + x] * 1.0f);
         }
     }
 }
@@ -35,7 +35,7 @@ void init(kernel_buffer_t *self, const host_buffer_t *host_buffer)
     for (cl_uint y = 0; y < height; y++) {
         for (cl_uint x = 0; x < width; x++) {
             self->data[y * width + x] =
-                (cl_short)host_buffer->data[y * width + x];
+                (cl_short)host_buffer->data[y][x];
         }
     }
 

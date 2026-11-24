@@ -20,6 +20,7 @@ __kernel void lifting_scheme(
 {
     size_t x = get_global_id(0);
     size_t y = get_global_id(1);
+    size_t buffer = get_global_id(2);
 
     int vertical = (axis == 1);
 

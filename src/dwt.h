@@ -12,9 +12,9 @@
 
 
 typedef struct {
-    unsigned char *data;
-    unsigned int width;
-    unsigned int height;
+    gray **data;
+    int width;
+    int height;
 
     //void (*update)(struct host_buffer_t *, const struct kernel_buffer_t *);
 } host_buffer_t;

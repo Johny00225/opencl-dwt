@@ -11,28 +11,24 @@ int main(int argc, char** argv)
     args_t args = {0};
     parse_args(argc, argv, &args);
 
-    BMP* bmp;
+    FILE *file = fopen(args.in_file, "rb");
 
-    bmp = BMP_ReadFile(args.in_file);
-    BMP_CHECK_ERROR(stderr, 1);
-
-    unsigned int width, height;
-
-    width = (unsigned int)BMP_GetWidth(bmp);
-    height = (unsigned int)BMP_GetHeight(bmp);
-
-    unsigned char *r_buf = malloc(sizeof(unsigned char) * (int)width * (int)height);
-    unsigned char *g_buf = malloc(sizeof(unsigned char) * (int)width * (int)height);
-    unsigned char *b_buf = malloc(sizeof(unsigned char) * (int)width * (int)height);
-
-    for (unsigned long x = 0; x < width; x++) {
-        for (unsigned long y = 0; y < height; y++) {
-            BMP_GetPixelRGB(bmp, x, y, &r_buf[x + y*width], &g_buf[x + y*width], &b_buf[x + y*width]);
-        }
+    if (file == NULL) {
+        perror("Cannot open image");
+        return 1;
     }
 
+    int width, height;
+    gray maxval;
+
+    gray **image = pgm_readpgm(
+        file, &width, &height, &maxval
+    );
+
+    fclose(file);
+
     host_buffer_t host_buffer;
-    host_buffer.data = r_buf;
+    host_buffer.data = image;
     host_buffer.width = width;
     host_buffer.height = height;
 
@@ -307,32 +303,22 @@ int main(int argc, char** argv)
 
     update(&host_buffer, &kernel_output_buffer);
 
-    for (unsigned long x = 0; x < width; x++) {
-        for (unsigned long y = 0; y < height; y++) {
-            BMP_SetPixelRGB(bmp, x, y, host_buffer.data[x + y*width], 0, 0);
-        }
+    file = fopen(args.out_file, "wb");
+
+    if (file == NULL) {
+        perror("Cannot create file");
+        pgm_freearray(image, height);
+        return 1;
     }
 
-    BMP_WriteFile(bmp, args.out_file);
-    BMP_CHECK_ERROR(stderr, 1);
-
-    for (unsigned long x = 0; x < width; x++) {
-        for (unsigned long y = 0; y < height; y++) {
-            BMP_SetPixelRGB(bmp, x, y, r_buf[x + y*width], 0, 0);
-        }
-    }
-
-    BMP_WriteFile(bmp, "out2.bmp");
-    BMP_CHECK_ERROR(stderr, 1);
-
-    BMP_Free( bmp );
-
-    free(r_buf);
-    free(g_buf);
-    free(b_buf);
+    pgm_writepgm(file, image, width, height, maxval, 0);
 
 
     // Cleanup
+
+    fclose(file);
+    pgm_freearray(image, height);
+
 
     clReleaseKernel(kernel);
     clReleaseProgram(program);
