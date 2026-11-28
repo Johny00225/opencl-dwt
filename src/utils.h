@@ -11,6 +11,8 @@
 
 #include <netpbm/pam.h>
 
+#include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +24,17 @@
 typedef struct {
     char in_file[MAX_FILE_NAME_LENGTH];
     char out_file[MAX_FILE_NAME_LENGTH];
+    int test;
+    int inverse;
 } args_t;
+
+
+typedef struct {
+    gray *data;
+    gray maxval;
+    int width;
+    int height;
+} image_t;
 
 
 void print_help(char *program);
@@ -30,6 +42,7 @@ void parse_args(int argc, char **argv, args_t *args);
 
 
 char *read_file(const char *filename);
-
+image_t read_pgm(FILE *file);
+void write_pgm(FILE *file, image_t image);
 
 #endif

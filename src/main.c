@@ -18,319 +18,92 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    int width, height;
-    gray maxval;
-
-    gray **image = pgm_readpgm(
-        file, &width, &height, &maxval
-    );
-
+    image_t image = read_pgm(file);
     fclose(file);
 
-    host_buffer_t host_buffer;
-    host_buffer.data = image;
-    host_buffer.width = width;
-    host_buffer.height = height;
-
-    // OpenCL init
+    coefficients_t coeff = image_to_coefficients(&image);
+    if (coeff.data == NULL || image.data == NULL) {
+        return EXIT_FAILURE;
+    }
 
     cl_int error;
+    opencl_t cl;
 
-    cl_uint platform_count = 0;
-    cl_platform_id *platforms;
-
-    find_platforms(&platform_count, &platforms);
+    check(opencl_init(&cl), "opencl_init");
 
 
-    cl_device_id device = NULL;
-    cl_platform_id selected_platform = NULL;
+    // create kernel
 
-    find_gpu(
-        &error,
-        platform_count,
-        &platforms,
-        &device,
-        &selected_platform
-    );
+    char *source = read_file("kernels/lifting_scheme.cl");
+    check(opencl_build(&cl, source), "opencl_build");
 
+    cl_kernel lifting = clCreateKernel(cl.program, "lifting_scheme", &error);
+    check(error, "clCreateKernel");
 
-    print_gpu_info(selected_platform, device);
-
-
-    cl_context context =
-        clCreateContext(
-            NULL,
-            1,
-            &device,
-            NULL,
-            NULL,
-            &error
-        );
-
-    check(error, "clCreateContext");
-
-
-    cl_command_queue queue =
-        clCreateCommandQueue(
-            context,
-            device,
-            0,
-            &error
-        );
-
-    check(error, "clCreateCommandQueue");
-
-
-    // Create kernel input buffers
-
-    kernel_buffer_t kernel_input_buffer;
-    init(&kernel_input_buffer, &host_buffer);
-    prepare_for_lifting(&kernel_input_buffer, 0);
-    prepare_for_lifting(&kernel_input_buffer, 1);
-
-    kernel_buffer_t kernel_output_buffer;
-    init(&kernel_output_buffer, &host_buffer);
-    prepare_for_lifting(&kernel_output_buffer, 0);
-    prepare_for_lifting(&kernel_output_buffer, 1);
-
-    size_t count = (size_t)kernel_input_buffer.width * (size_t)kernel_input_buffer.height;
-    size_t bytes = count * sizeof(cl_short);
-
-    cl_mem buffer_input =
-        clCreateBuffer(
-            context,
-            CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR,
-            bytes,
-            (void*)kernel_input_buffer.data,
-            &error
-        );
-
-    check(error, "clCreateBuffer(kernel_input_buffer.data)");
-
-    cl_mem buffer_output =
-        clCreateBuffer(
-            context,
-            CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR,
-            bytes,
-            (void*)kernel_output_buffer.data,
-            &error
-        );
-
-    check(error, "clCreateBuffer(kernel_output_buffer.data)");
-
-
-    // Create kernel
-
-    char *source =
-        read_file("kernels/lifting_scheme.cl");
-
-    const char *sources[] = {
-        source
-    };
-
-
-    cl_program program =
-        clCreateProgramWithSource(
-            context,
-            1,
-            sources,
-            NULL,
-            &error
-        );
-
-    check(error, "clCreateProgramWithSource");
-
-
-    build_program(&error, &program, &device);
-
-
-    cl_kernel kernel =
-        clCreateKernel(
-            program,
-            "lifting_scheme",
-            &error
-        );
-
+    cl_kernel inverse_lifting = clCreateKernel(cl.program, "inverse_lifting_scheme", &error);
     check(error, "clCreateKernel");
 
 
-    // Set kernel args
+    // run kernel
 
-    check(
-        clSetKernelArg(
-            kernel,
-            0,
-            sizeof(cl_mem),
-            &buffer_input
-        ),
-        "clSetKernelArg(0)"
-    );
-
-    check(
-        clSetKernelArg(
-            kernel,
-            1,
-            sizeof(cl_mem),
-            &buffer_output
-        ),
-        "clSetKernelArg(1)"
-    );
-
-    check(
-        clSetKernelArg(
-            kernel,
-            2,
-            sizeof(cl_uint),
-            &kernel_input_buffer.width
-        ),
-        "clSetKernelArg(2)"
-    );
-
-    check(
-        clSetKernelArg(
-            kernel,
-            3,
-            sizeof(cl_uint),
-            &kernel_input_buffer.height
-        ),
-        "clSetKernelArg(3)"
-    );
-
-    cl_uint axis = 0;
-
-    check(
-        clSetKernelArg(
-            kernel,
-            4,
-            sizeof(cl_uint),
-            &axis
-        ),
-        "clSetKernelArg(4)"
-    );
+    if (args.test) {
+        fprintf(stderr, "test: lifting + inverse\n");
+        lifting_2d(&cl, lifting, coeff, 0);
+        lifting_2d(&cl, inverse_lifting, coeff, 1);
+    } else if (args.inverse) {
+        fprintf(stderr, "lifting\n");
+        lifting_2d(&cl, inverse_lifting, coeff, 1);
+    } else {
+        fprintf(stderr, "inverse\n");
+        lifting_2d(&cl, lifting, coeff, 0);
+    }
 
 
-    // Launch kernel
-
-    size_t global_h[2] = {
-        (kernel_input_buffer.width + 1) / 2,
-        kernel_input_buffer.height
-    };
-
-    check(
-        clEnqueueNDRangeKernel(
-            queue,
-            kernel,
-            2,
-            NULL,
-            global_h,
-            NULL,
-            0,
-            NULL,
-            NULL
-        ),
-        "clEnqueueNDRangeKernel"
-    );
-
-    axis = 1;
-
-    size_t global_v[2] = {
-        kernel_input_buffer.width,
-        (kernel_input_buffer.height + 1) / 2
-    };
-
-    check(
-        clSetKernelArg(
-            kernel,
-            0,
-            sizeof(cl_mem),
-            &buffer_output
-        ),
-        "clSetKernelArg(0)"
-    );
-
-    check(
-        clSetKernelArg(
-            kernel,
-            1,
-            sizeof(cl_mem),
-            &buffer_input
-        ),
-        "clSetKernelArg(1)"
-    );
-
-    check(
-        clSetKernelArg(
-            kernel,
-            4,
-            sizeof(cl_uint),
-            &axis
-        ),
-        "clSetKernelArg(4)"
-    );
-
-    check(
-        clEnqueueNDRangeKernel(
-            queue,
-            kernel,
-            2,
-            NULL,
-            global_v,
-            NULL,
-            0,
-            NULL,
-            NULL
-        ),
-        "clEnqueueNDRangeKernel"
-    );
-
-
-    // Copy results
-
-    check(
-        clEnqueueReadBuffer(
-            queue,
-            buffer_input,
-            CL_TRUE,
-            0,
-            bytes,
-            kernel_output_buffer.data,
-            0,
-            NULL,
-            NULL
-        ),
-        "clEnqueueReadBuffer"
-    );
-
-    update(&host_buffer, &kernel_output_buffer);
+    // output result
 
     file = fopen(args.out_file, "wb");
 
     if (file == NULL) {
         perror("Cannot create file");
-        pgm_freearray(image, height);
-        return 1;
+        free(image.data);
+        return EXIT_FAILURE;
     }
 
-    pgm_writepgm(file, image, width, height, maxval, 0);
+fprintf(stderr, "skibidi\n");
+
+    if (args.test) {
+        fprintf(stderr, "converting coeff to image\n");
+        image_t reconstructed = coefficients_to_image(&coeff, image.maxval);
+        if (reconstructed.data == NULL) {
+            return EXIT_FAILURE;
+        }
+
+        fprintf(stderr, "writing result from lifting + inverse\n");
+        write_pgm(file, reconstructed);
+    } else if (args.inverse) {
+        fprintf(stderr, "writing result from inverse\n");
+        write_pgm(file, image);
+    } else {
+        fprintf(stderr, "writing result from lifting\n");
+        write_coefficients_pgm(file, coeff, image.maxval);
+    }
 
 
     // Cleanup
 
     fclose(file);
-    pgm_freearray(image, height);
+    free(image.data);
+    free(coeff.data);
 
 
-    clReleaseKernel(kernel);
-    clReleaseProgram(program);
+    clReleaseKernel(lifting);
+    clReleaseProgram(cl.program);
 
-    clReleaseMemObject(buffer_input);
-    clReleaseMemObject(buffer_output);
-
-    clReleaseCommandQueue(queue);
-    clReleaseContext(context);
+    clReleaseCommandQueue(cl.queue);
+    clReleaseContext(cl.context);
 
     free(source);
-    free(platforms);
+    //free(platforms);
 
     return EXIT_SUCCESS;
 }
