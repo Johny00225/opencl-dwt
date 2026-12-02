@@ -11,15 +11,15 @@ int main(int argc, char** argv)
     args_t args = {0};
     parse_args(argc, argv, &args);
 
-    FILE *file = fopen(args.in_file, "rb");
+    FILE *in_file = fopen(args.in_file, "rb");
 
-    if (file == NULL) {
+    if (in_file == NULL) {
         perror("Cannot open image");
         return 1;
     }
 
-    image_t image = read_pgm(file);
-    fclose(file);
+    image_t image = read_pgm(in_file);
+    fclose(in_file);
 
     coefficients_t coeff = image_to_coefficients(&image);
     if (coeff.data == NULL || image.data == NULL) {
@@ -51,47 +51,47 @@ int main(int argc, char** argv)
         lifting_2d(&cl, lifting, coeff, 0);
         lifting_2d(&cl, inverse_lifting, coeff, 1);
     } else if (args.inverse) {
-        fprintf(stderr, "lifting\n");
         lifting_2d(&cl, inverse_lifting, coeff, 1);
     } else {
-        fprintf(stderr, "inverse\n");
         lifting_2d(&cl, lifting, coeff, 0);
     }
 
 
     // output result
 
-    file = fopen(args.out_file, "wb");
+    FILE *out_file = fopen(args.out_file, "wb");
 
-    if (file == NULL) {
+    if (out_file == NULL) {
         perror("Cannot create file");
         free(image.data);
         return EXIT_FAILURE;
     }
 
-fprintf(stderr, "skibidi\n");
-
     if (args.test) {
-        fprintf(stderr, "converting coeff to image\n");
+        fprintf(stderr, "Converting coeff to image\n");
         image_t reconstructed = coefficients_to_image(&coeff, image.maxval);
         if (reconstructed.data == NULL) {
             return EXIT_FAILURE;
         }
 
-        fprintf(stderr, "writing result from lifting + inverse\n");
-        write_pgm(file, reconstructed);
+        fprintf(stderr, "Writing result from lifting + inverse\n");
+        write_pgm(out_file, reconstructed);
+        fclose(out_file);
+
+        check_output(args);
     } else if (args.inverse) {
-        fprintf(stderr, "writing result from inverse\n");
-        write_pgm(file, image);
+        fprintf(stderr, "Writing result from inverse\n");
+        write_pgm(out_file, image);
+        fclose(out_file);
     } else {
-        fprintf(stderr, "writing result from lifting\n");
-        write_coefficients_pgm(file, coeff, image.maxval);
+        fprintf(stderr, "Writing result from lifting\n");
+        write_coefficients_pgm(out_file, coeff, image.maxval);
+        fclose(out_file);
     }
 
 
     // Cleanup
 
-    fclose(file);
     free(image.data);
     free(coeff.data);
 

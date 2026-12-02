@@ -31,9 +31,9 @@ void lifting_2d(opencl_t *cl, cl_kernel kernel, coefficients_t image, int invers
     );
     check(error, "clCreateBuffer()");
 
-    fprintf(stderr, "lifting image[%d][%d] on axis %d\n", image.width, image.height, inverse ? 1 : 0);
+    fprintf(stderr, "Lifting image[%d][%d] on axis %d\n", image.width, image.height, inverse ? 1 : 0);
     opencl_launch_kernel(cl, kernel, input, output, image.width, image.height, inverse ? 1 : 0);
-    fprintf(stderr, "lifting image[%d][%d] on axis %d\n", image.width, image.height, inverse ? 0 : 1);
+    fprintf(stderr, "Lifting image[%d][%d] on axis %d\n", image.width, image.height, inverse ? 0 : 1);
     opencl_launch_kernel(cl, kernel, output, input, image.width, image.height, inverse ? 0 : 1);
 
     check(

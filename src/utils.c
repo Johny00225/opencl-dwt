@@ -6,12 +6,16 @@
 #include "utils.h"
 
 
-void print_help(char *program)
+void print_help()
 {
     fprintf(
         stdout,
-        "Usage: %s [-h | --help] | [-i <input file> -o <output file> [--test | --inverse]]\n",
-        program
+        "Usage:\n\
+        -h | --help                                         Prints help.\n\
+        -i <input file> -o <output file>                    Performs transform on input and creates output.\n\
+        -i <input file> -o <output file> --inverse          Performs inverse transform on input and creates output.\n\
+        -i <input file> -o <output file> --test             Performs transform, then inverse transform and creates output. Checks if input and output match.\n\
+        "
     );
     exit(EXIT_SUCCESS);
 }
@@ -24,7 +28,8 @@ void parse_args(int argc, char **argv, args_t *args)
     }
 
     if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
-        print_help(argv[0]);
+        print_help();
+        exit(EXIT_SUCCESS);
     }
 
     if (!strcmp(argv[1], "-i") && argc >= 3) {
@@ -126,4 +131,45 @@ void write_pgm(FILE *file, image_t image)
             image.width, image.maxval, 0
         );
     }
+}
+
+
+void check_output(args_t args)
+{
+    fprintf(stderr, "Checking input against output\n");
+
+    FILE *in_file = fopen(args.in_file, "rb");
+    FILE *out_file = fopen(args.out_file, "rb");
+
+    fprintf(stderr, "Reading input\n");
+    image_t input = read_pgm(in_file);
+    fprintf(stderr, "Reading output\n");
+    image_t output = read_pgm(out_file);
+
+    if (input.width != output.width || input.height != output.height || input.maxval != output.maxval) {
+        fprintf(stderr, "Size mismatch\n");
+        fclose(in_file);
+        fclose(out_file);
+        return;
+    }
+
+    int mismatch = 0;
+    for (int y = 0; y < input.height; y++) {
+        for (int x = 0; x < input.width; x++) {
+            int i = y * input.width + x;
+            if (input.data[i] != output.data[i]) {
+                mismatch = 1;
+                fprintf(stderr, "Data mismatch at [%d][%d]\n", x, y);
+            }
+        }
+    }
+
+    if (mismatch) {
+        fprintf(stderr, "Input does not match output\n");
+    }
+
+    fprintf(stderr, "Input matches output\n");
+
+    fclose(in_file);
+    fclose(out_file);
 }

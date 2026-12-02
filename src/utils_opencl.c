@@ -37,9 +37,7 @@ image_t coefficients_to_image(const coefficients_t *coeff, gray maxval)
         coeff->width == 0 || coeff->height == 0 ||
         coeff->width > INT_MAX || coeff->height > INT_MAX ||
         maxval == 0 || maxval > 65535 ||
-        (size_t)coeff->height >
-            SIZE_MAX / sizeof(gray) / coeff->width) {
-                fprintf(stderr, "fail 1\n");
+        (size_t)coeff->height > SIZE_MAX / sizeof(gray) / coeff->width) {
         return result;
     }
 
@@ -52,7 +50,6 @@ image_t coefficients_to_image(const coefficients_t *coeff, gray maxval)
     result.data = malloc(count * sizeof(gray));
 
     if (result.data == NULL) {
-        fprintf(stderr, "fail 2\n");
         return result;
     }
 
@@ -63,12 +60,6 @@ image_t coefficients_to_image(const coefficients_t *coeff, gray maxval)
         if (value < 0 || value > (cl_int)maxval) {
             free(result.data);
             result.data = NULL;
-            if (value < 0) {
-                fprintf(stderr, "fail 3: %d\n", value);
-            }
-            if (value > (cl_int)maxval) {
-                fprintf(stderr, "fail 4: %d\n", value);
-            }
             return result;
         }
 
@@ -130,16 +121,16 @@ int write_coefficients_pgm(FILE *file, coefficients_t coeff, gray original_maxva
             int64_t pixel;
 
             if (x < ll_width && y < ll_height) {
-                // Approximation: preserve original brightness
+                // approximation: preserve original brightness
                 pixel = value * 255 / original_maxval;
             } else {
-                // Detail: zero corresponds to middle gray
+                // detail: zero corresponds to middle gray
                 pixel = max_abs == 0
                     ? 128
                     : 128 + 127 * value / max_abs;
             }
 
-            // Clamp to valid PGM range
+            // clamp to valid PGM range
             if (pixel < 0)
                 pixel = 0;
             if (pixel > 255)
@@ -459,27 +450,4 @@ void build_program(cl_int *error, cl_program *program, cl_device_id *device)
 
         exit(EXIT_FAILURE);
     }
-}
-
-
-cl_int *uchar_to_clint(const long n, const unsigned char *in)
-{
-    cl_int *out = malloc(sizeof(cl_int) * n);
-    
-    for (int i = 0; i < n; i++) {
-        out[i] = (cl_int)in[i];
-    }
-
-    return out;
-}
-
-unsigned char *clint_to_uchar(const long n, const cl_int *in)
-{
-    unsigned char *out = malloc(sizeof(unsigned char) * n);
-    
-    for (int i = 0; i < n; i++) {
-        out[i] = (unsigned char)in[i];
-    }
-
-    return out;
 }
